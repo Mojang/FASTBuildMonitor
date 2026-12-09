@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 const { execFileSync } = require('node:child_process');
 
-// Workflow path filters select pushes, not commits. Only this plugin's commits
+// Pipeline triggers select pushes, not commits. Only this plugin's commits
 // should influence its version and release notes.
 function getPluginCommits(context) {
     const previousCommit = context.lastRelease.gitHead;
@@ -19,6 +19,9 @@ function getPluginCommits(context) {
     return context.commits.filter(commit => pluginCommitHashes.has(commit.hash));
 }
 
+// Only computes the next version and release notes, so it never needs credentials.
+// The release candidate build (.ado/build.yml) packages the VSIX, and a separate
+// release pipeline creates the GitHub release and publishes to the Marketplace.
 module.exports = {
     branches: ['mojang/main', 'test'],
     tagFormat: 'VS-Code-v${version}',
@@ -40,21 +43,5 @@ module.exports = {
                 });
             },
         },
-        [
-            'semantic-release-vsce',
-            {
-                packageVsix: true,
-            },
-        ],
-        [
-            '@semantic-release/github',
-            {
-                assets: [
-                    {
-                        path: '*.vsix',
-                    },
-                ],
-            },
-        ],
     ],
 };

@@ -30,16 +30,16 @@ Run `.\gradlew.bat runIde` to launch a development sandbox (CLion).
 
 ## Releases
 
-The `releaseJetBrains` GitHub Actions workflow runs on pushes to `mojang/main` that change `FASTBuildMonitorJetBrains` and can also be started manually on that branch. It inspects the latest published, non-prerelease JetBrains release and skips publishing if the files in `FASTBuildMonitorJetBrains` have not changed since that release. VS Code releases, drafts, and prereleases do not affect versioning.
+Releases are built by the credential-free release candidate pipeline in [`.ado/build.yml`](../.ado/build.yml), which runs in Azure DevOps on pushes to `mojang/main`. Its `JetBrains` job runs [`.ado/scripts/New-JetBrainsReleaseCandidate.ps1`](../.ado/scripts/New-JetBrainsReleaseCandidate.ps1), which finds the latest `JetBrains-v*` tag and skips the release if the files in `FASTBuildMonitorJetBrains` have not changed since that tag. VS Code tags do not affect versioning.
 
-Versions use `YYYY.M.patch` with the current UTC year and month without a leading zero (for example, `2027.1.0`). The patch increments from the latest JetBrains release when it belongs to the same month; otherwise it starts at `0`. No existing release also starts at patch `0`.
+Versions use `YYYY.M.patch` with the current UTC year and month without a leading zero (for example, `2027.1.0`). The patch increments from the latest JetBrains tag when it belongs to the same month; otherwise it starts at `0`. No existing release also starts at patch `0`.
 
-Release notes list only commits affecting `FASTBuildMonitorJetBrains` since that same previous JetBrains release, with links to each commit. The first release includes the plugin's full commit history. Commits changing only VS Code or other parts of the repository are excluded; commits touching both the plugin and other directories are included.
+Release notes list only commits affecting `FASTBuildMonitorJetBrains` since that same previous JetBrains tag, with links to each commit. The first release includes the plugin's full commit history. Commits changing only VS Code or other parts of the repository are excluded; commits touching both the plugin and other directories are included.
 
-The workflow passes the calculated version to Gradle with `-PpluginVersion`; no release version is committed or written back to `build.gradle.kts`. Local builds default to the placeholder `0.0.0-dev`. To build with a specific version locally, run `.\gradlew.bat buildPlugin "-PpluginVersion=2026.10.0"`.
+The script passes the calculated version to Gradle with `-PpluginVersion`; no release version is committed or written back to `build.gradle.kts`. It uses the agent's JDK 17 and 21 when preinstalled (`JAVA_HOME_17_X64`, `JAVA_HOME_21_X64`) and otherwise downloads Eclipse Temurin. Local builds default to the placeholder `0.0.0-dev`. To build with a specific version locally, run `.\gradlew.bat buildPlugin "-PpluginVersion=2026.10.0"`.
 
-Releases use `JetBrains-v<version>` tags, generated release notes with manual installation instructions, and an installable plugin ZIP whose version matches the release. The workflow publishes only to GitHub Releases, not JetBrains Marketplace, and uses the automatic `GITHUB_TOKEN` without additional secrets.
+The pipeline always publishes a `release-jetbrains` artifact containing `release.json` (version, `JetBrains-v<version>` tag, commit, title, and release notes with manual installation instructions), or `{}` when there is nothing to release. When there is a release, the artifact also contains the installable plugin ZIP whose version matches the release. A separate, approval-gated release pipeline creates the tag and GitHub release from that artifact. Releases are published only to GitHub Releases, not JetBrains Marketplace.
 
 Release titles say **FASTBuild Monitor for JetBrains IDEs** to distinguish them from VS Code releases.
 
-The workflow keeps change detection, calendar versioning, the build, and publishing in named YAML steps. It uses Gradle and the GitHub CLI; no Node.js or npm dependencies are required.
+To preview the next release locally, run `pwsh .ado/scripts/New-JetBrainsReleaseCandidate.ps1 -OutputDirectory <directory>` from a clone with all tags fetched.
