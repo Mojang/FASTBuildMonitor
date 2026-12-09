@@ -22,3 +22,6 @@
 /FASTBuildMonitorJetBrains/build/
 /FASTBuildMonitorJetBrains/out/
 /FASTBuildMonitorJetBrains/.intellijPlatform/
+
+# Release tooling (multi-semantic-release)
+/node_modules/

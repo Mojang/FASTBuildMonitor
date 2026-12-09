@@ -20,3 +20,11 @@ A graphical Visualizer for FASTBuild (Supports VS 2012, 2013, 2015, 2017). Now o
 6) Launch FBuild.exe with the -monitor argument
 
 7) The FASTBuildMonitor VS extension should show the live build activity (or the previous build results).
+
+## Releases
+
+The Visual Studio extension, the VS Code extension (`FASTBuildMonitorVSCode`) and the JetBrains plugin (`FASTBuildMonitorJetBrains`) are versioned independently by [multi-semantic-release](https://github.com/anolilab/multi-semantic-release) from the [conventional commits](https://www.conventionalcommits.org/) that change each project's directory (configured by [`release.config.cjs`](release.config.cjs) and [`.multi-releaserc.cjs`](.multi-releaserc.cjs)). Their release tags are `v<version>`, `VS-Code-v<version>` and `JetBrains-v<version>`.
+
+Release candidates are built by the credential-free Azure DevOps pipeline in [`.ado/build.yml`](.ado/build.yml) on pushes to `mojang/main`. Its `VisualStudio` job runs [`.ado/scripts/New-VisualStudioReleaseCandidate.ps1`](.ado/scripts/New-VisualStudioReleaseCandidate.ps1), which stamps the next version into the VSIX manifest, builds the solution in Release configuration and publishes a `release-visualstudio` artifact containing `release.json` (`{}` when there is nothing to release) plus `FASTBuildMonitorVSIX-<version>.vsix` and `FASTBuildMonitorStandalone-<version>.zip`. A separate, approval-gated release pipeline creates the tag and GitHub release. The release version must be higher than the version in `source.extension.vsixmanifest`; the build fails otherwise.
+
+To preview the next release of every project locally, run `npm ci` and then `npm run release:dry-run` from the repository root on an up-to-date `mojang/main` checkout with all tags fetched.

@@ -3,10 +3,10 @@
     Determines the next JetBrains plugin release and builds the plugin ZIP for it.
 
 .DESCRIPTION
-    Versions use YYYY.M.patch with the current UTC year and month. The patch increments from the latest
-    JetBrains-v* tag when it belongs to the same month; otherwise it starts at 0. Nothing is released when the
-    files in FASTBuildMonitorJetBrains have not changed since that tag. Runs without any credentials: the
-    previous release is found from the fetched git tags.
+    Uses multi-semantic-release (Get-NextRelease.ps1) to decide whether to release and to write the release
+    notes from the plugin's conventional commits since its last JetBrains-v* tag. The version is date based
+    instead of semantic: YYYY.M.patch with the current UTC year and month, where the patch increments from the
+    latest JetBrains-v* tag of the same month and otherwise starts at 0. Runs without any credentials.
 
     Always writes release.json to the output directory. When there is a new version, also builds the plugin
     with Gradle and copies its ZIP into the output directory.
@@ -14,8 +14,8 @@
 .PARAMETER OutputDirectory
     Directory to write release.json and the plugin ZIP to.
 
-.PARAMETER RepositoryUrl
-    Repository URL used for commit links in the release notes.
+.PARAMETER Branch
+    Branch being released. Defaults to the branch that triggered the pipeline.
 
 .PARAMETER JdkVersions
     JDK feature versions the Gradle build needs. The last one runs Gradle; all are offered as toolchains.
@@ -25,7 +25,7 @@ param(
     [Parameter(Mandatory)]
     [string] $OutputDirectory,
 
-    [string] $RepositoryUrl = 'https://github.com/Mojang/FASTBuildMonitor',
+    [string] $Branch = ($env:BUILD_SOURCEBRANCH -replace '^refs/heads/', ''),
 
     [int[]] $JdkVersions = @(17, 21)
 )
@@ -94,40 +94,39 @@ New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $OutputDirectory = (Resolve-Path $OutputDirectory).Path
 $releaseFile = Join-Path $OutputDirectory 'release.json'
 
+$semanticRelease = & (Join-Path $PSScriptRoot 'Get-NextRelease.ps1') -ProjectDirectory 'FASTBuildMonitorJetBrains' -Branch $Branch
+if (-not $semanticRelease) {
+    Write-Host 'No releasable JetBrains plugin changes since the last release.'
+    Write-Release @{}
+    return
+}
+
 Push-Location (Join-Path $PSScriptRoot '..' '..' 'FASTBuildMonitorJetBrains')
 try {
-    $head = git rev-parse HEAD
-
-    $latestTag = git tag --list "$tagPrefix*" |
+    $latestVersion = git tag --list "$tagPrefix*" |
         Where-Object { $_ -match "^$([regex]::Escape($tagPrefix))\d+\.\d+\.(0|[1-9]\d*)$" } |
-        Sort-Object { [version]$_.Substring($tagPrefix.Length) } |
+        ForEach-Object { [version]$_.Substring($tagPrefix.Length) } |
+        Sort-Object |
         Select-Object -Last 1
-
-    # Pipeline triggers select pushes, not commits, so check for changes to this plugin explicitly.
-    if ($latestTag -and -not (git diff --name-only $latestTag $head -- .)) {
-        Write-Host "No JetBrains plugin changes since $latestTag."
-        Write-Release @{}
-        return
-    }
 
     $now = [DateTime]::UtcNow
     $month = "$($now.Year).$($now.Month)"
     $nextPatch = 0
-    if ($latestTag -and $latestTag.StartsWith("$tagPrefix$month.")) {
-        $nextPatch = [int]$latestTag.Substring("$tagPrefix$month.".Length) + 1
+    if ($latestVersion -and "$($latestVersion.Major).$($latestVersion.Minor)" -eq $month) {
+        $nextPatch = $latestVersion.Build + 1
     }
     $version = "$month.$nextPatch"
     $tag = "$tagPrefix$version"
-    if (git tag --list $tag) {
-        throw "Tag $tag already exists."
+    if ($latestVersion -and [version]$version -le $latestVersion) {
+        throw "Version $version is not newer than the latest release $tagPrefix$latestVersion."
     }
 
-    $range = if ($latestTag) { "$latestTag..$head" } else { $head }
-    $changes = (git log "--format=- %s ([%h]($RepositoryUrl/commit/%H))" $range -- .) -join "`n"
+    # The notes refer to the semantic version multi-semantic-release computed (in the heading and the tag in its
+    # compare link); use the date-based one instead.
+    $semanticVersion = [regex]::Escape($semanticRelease.version)
+    $changes = $semanticRelease.notes -replace "(?<!\d\.?)$semanticVersion(?!\.?\d)", $version
     $notes = @(
-        '## Changes'
-        ''
-        $changes
+        $changes.TrimEnd()
         ''
         '## Manual installation'
         ''
@@ -167,7 +166,7 @@ try {
     Write-Release @{
         version = $version
         gitTag  = $tag
-        gitHead = $head
+        gitHead = $semanticRelease.gitHead
         name    = "FASTBuild Monitor for JetBrains IDEs - $version"
         notes   = $notes
     }

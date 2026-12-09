@@ -1,0 +1,12 @@
+{
+  "name": "fastbuild-monitor-jetbrains",
+  "version": "0.0.0-semantically-released",
+  "private": true,
+  "description": "Release metadata for multi-semantic-release. The plugin itself builds with Gradle.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mojang/FASTBuildMonitor.git",
+    "directory": "FASTBuildMonitorJetBrains"
+  }
+}
