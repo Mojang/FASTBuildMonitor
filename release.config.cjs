@@ -9,7 +9,7 @@
 // (.ado/build.yml) builds each project's assets, and a separate release pipeline creates the tags and
 // GitHub releases and publishes to the marketplaces.
 module.exports = {
-    branches: ['mojang/main', 'test'],
+    branches: ['main', 'test'],
     repositoryUrl: 'https://github.com/Mojang/FASTBuildMonitor.git',
     plugins: ['@semantic-release/commit-analyzer', '@semantic-release/release-notes-generator'],
 };
