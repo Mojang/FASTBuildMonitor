@@ -132,6 +132,11 @@
         <PackageReference Include="Microsoft.VisualStudio.Shell.Framework">
           <Version>17.2.32505.113</Version>
         </PackageReference>
+        <!-- Builds the VSIX without the Visual Studio extension development workload installed. -->
+        <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="17.14.2142">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
       </ItemGroup>
     </When>
     <Otherwise>

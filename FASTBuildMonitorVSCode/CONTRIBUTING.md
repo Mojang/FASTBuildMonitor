@@ -11,7 +11,11 @@ npm run test:coverage
 Vitest covers the extension core and React web UI. Pull requests automatically build both parts, type-check tests, and validate coverage. 
 
 # Release Process
-This repository uses [semantic-release](https://github.com/semantic-release/semantic-release) for it's releases.  That means that any commit that goes into `mojang/main` will potentially trigger a release and contribute to the changelog.
+This repository uses [multi-semantic-release](https://github.com/anolilab/multi-semantic-release) to version the VS Code extension, the JetBrains plugin and the Visual Studio extension independently. Any [conventional commit](https://www.conventionalcommits.org/) that goes into `mojang/main` can trigger a release and contribute to the release notes; `feat` commits produce a minor release, `fix` and `perf` commits a patch release, and breaking changes a major release. Only commits that change `FASTBuildMonitorVSCode` count towards the extension's version and release notes. The shared configuration is in [`release.config.cjs`](../release.config.cjs) and [`.multi-releaserc.cjs`](../.multi-releaserc.cjs) at the repository root.
+
+Releases are built by the release candidate pipeline in [`.ado/build.yml`](../.ado/build.yml), which runs in Azure DevOps on pushes to `mojang/main` without any credentials. Its `VSCode` job runs [`.ado/scripts/New-VSCodeReleaseCandidate.ps1`](../.ado/scripts/New-VSCodeReleaseCandidate.ps1), which runs multi-semantic-release in dry-run mode for this directory to compute the next `VS-Code-v<version>` tag and release notes, then packages the VSIX for that version with `vsce package`. The pipeline always publishes a `release-vscode` artifact containing `release.json` (`{}` when there is nothing to release) and, when there is a release, the VSIX. A separate, approval-gated release pipeline creates the tag and GitHub release and publishes the VSIX to the Visual Studio Marketplace.
+
+To preview the next release of every project locally, run `npm ci` and then `npm run release:dry-run` (requires PowerShell 7) from the repository root on a `mojang/main` checkout with all tags fetched. It needs no credentials or push access and does not create tags or releases.
 
 
 # Pull Request Guidelines
@@ -73,7 +77,7 @@ Coverage includes all extension and webview TypeScript sources, including files 
 
 The extension tests mock the VS Code API and file polling boundaries, and use fake timers instead of real polling delays. Webview tests mock the VS Code bridge, canvas operations/pixel samples, and resize observers. They do not require VS Code, a running FASTBuild process, or a browser. These tests do not replace visual checks of actual canvas rendering: press F5 in VS Code to launch the Extension Development Host for manual validation.
 
-The [CI workflow](../.github/workflows/ci.yml) runs on pull requests when opened, updated, or reopened. It installs locked dependencies, builds both parts, type-checks tests, enforces coverage thresholds, and uploads the coverage report. It uses read-only repository permissions and does not require release credentials. To enforce it before merging, configure the **Build and Test** check as required in branch protection.
+The [pull request workflow](../.github/workflows/pull_request.yaml) runs on pull requests when opened, updated, or reopened. It installs locked dependencies, builds both parts, type-checks tests, enforces coverage thresholds, and uploads the coverage report. It uses read-only repository permissions and does not require release credentials. To enforce it before merging, configure the **Build and Test** check as required in branch protection.
 
 # Architecture
 
