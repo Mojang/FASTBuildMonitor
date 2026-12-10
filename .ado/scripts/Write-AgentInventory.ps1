@@ -40,7 +40,6 @@ Write-Section 'Agent'
 Write-Host "OS:             $([System.Runtime.InteropServices.RuntimeInformation]::OSDescription) ($([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture))"
 Write-Host "PowerShell:     $($PSVersionTable.PSVersion)"
 Write-Host "Agent:          $env:AGENT_NAME $env:AGENT_VERSION"
-Write-Host "Image override: $env:IMAGEOVERRIDE"
 Write-Host "Tools dir:      $env:AGENT_TOOLSDIRECTORY"
 Write-Host "Processors:     $([Environment]::ProcessorCount)"
 $drive = Get-PSDrive -Name ((Get-Location).Drive.Name) -ErrorAction SilentlyContinue
@@ -132,7 +131,6 @@ $endpoints = [ordered]@{
     'https://repo.maven.apache.org/maven2/' = 'Maven Central'
     'https://cache-redirector.jetbrains.com/' = 'IntelliJ Platform dependencies'
     'https://www.jetbrains.com/' = 'IntelliJ Platform IDE download'
-    'https://download.jetbrains.com/' = 'IntelliJ Platform IDE download'
     'https://api.nuget.org/v3/index.json' = 'NuGet restore (Visual Studio build)'
 }
 foreach ($endpoint in $endpoints.GetEnumerator()) {
