@@ -1,30 +1,32 @@
 # FASTBuild Monitor
 ![msfastbuild example image](http://dualsoftinc.com/wp-content/uploads/2016/09/FASTBuildMonitorScreenshot.png "msfastbuild example")
 
-https://www.youtube.com/watch?v=saxFpmNq_Vw
+A graphical visualizer for [FASTBuild](https://www.fastbuild.org/) builds, available for Visual Studio, Visual Studio Code and JetBrains IDEs. Each one shows live build activity when FASTBuild (0.92 or higher) runs with the `-monitor` argument.
 
-A graphical Visualizer for FASTBuild (Supports VS 2012, 2013, 2015, 2017). Now officially supported by FASTBuild starting v0.92 
+## Visual Studio
 
+Supports Visual Studio 2022.
 
+1) Download `FASTBuildMonitorVSIX-<version>.vsix` from the latest `VisualStudio-v*` [GitHub release](https://github.com/Mojang/FASTBuildMonitor/releases). The release also has a standalone app, `FASTBuildMonitorStandalone-<version>.zip`.
 
-##Instructions :
+2) Install the VSIX package.
 
-1) Download the Release zip file.
+3) Restart Visual Studio and click **Tools -> FASTBuildMonitor**.
 
-2) Install the VSIX package FASTBuildMonitorVSIX.vsix
+4) Launch FBuild.exe with the `-monitor` argument.
 
-4) Restart VisualStudio and Click on Tools->FASTBuildMonitor
+5) The FASTBuildMonitor extension shows the live build activity (or the previous build results).
 
-5) Download FASTBuild 0.92 or higher (http://fastbuild.org/docs/download.html).
+Video: https://www.youtube.com/watch?v=saxFpmNq_Vw
 
-6) Launch FBuild.exe with the -monitor argument
+## Visual Studio Code
 
-7) The FASTBuildMonitor VS extension should show the live build activity (or the previous build results).
+Install [FASTBuild Monitor](https://marketplace.visualstudio.com/items?itemName=mojang-studios.fbuild-monitor) from the Visual Studio Marketplace, run **FASTBuild Monitor: Show Build Monitor** from the command palette, and launch FBuild.exe with the `-monitor` argument. See [`FASTBuildMonitorVSCode`](FASTBuildMonitorVSCode/README.md) for features and settings.
+
+## JetBrains IDEs
+
+Supports IntelliJ Platform-based IDEs 2024.2 or newer. Download the plugin ZIP from the latest `JetBrains-v*` [GitHub release](https://github.com/Mojang/FASTBuildMonitor/releases), install it with **Settings | Plugins | Install Plugin from Disk...**, open **View | Tool Windows | FASTBuild Monitor**, and launch FBuild.exe with the `-monitor` argument. See [`FASTBuildMonitorJetBrains`](FASTBuildMonitorJetBrains/README.md) for details.
 
 ## Releases
 
-The Visual Studio extension, the VS Code extension (`FASTBuildMonitorVSCode`) and the JetBrains plugin (`FASTBuildMonitorJetBrains`) are versioned independently by [multi-semantic-release](https://github.com/anolilab/multi-semantic-release) from the [conventional commits](https://www.conventionalcommits.org/) that change each project's directory (configured by [`release.config.cjs`](release.config.cjs) and [`.multi-releaserc.cjs`](.multi-releaserc.cjs)). Their release tags are `VisualStudio-v<version>`, `VS-Code-v<version>` and `JetBrains-v<version>`. Visual Studio extension releases before 1.3.0 were tagged `v<version>`.
-
-Release candidates are built by the credential-free Azure DevOps pipeline in [`.ado/build.yml`](.ado/build.yml) on pushes to `mojang/main`. Its `VisualStudio` job runs [`.ado/scripts/New-VisualStudioReleaseCandidate.ps1`](.ado/scripts/New-VisualStudioReleaseCandidate.ps1), which stamps the next version into the VSIX manifest, builds the solution in Release configuration and publishes a `release-visualstudio` artifact containing `release.json` (`{}` when there is nothing to release) plus `FASTBuildMonitorVSIX-<version>.vsix` and `FASTBuildMonitorStandalone-<version>.zip`. A separate, approval-gated release pipeline creates the tag and GitHub release. The release version must be higher than the version in `source.extension.vsixmanifest`; the build fails otherwise.
-
-To preview the next release of every project locally, run `npm ci` and then `npm run release:dry-run` (requires PowerShell 7) from the repository root on a `mojang/main` checkout with all tags fetched. It needs no credentials or push access.
+This repo uses semantic-release to cut releases automatically when provided [conventional commit](https://www.conventionalcommits.org/) messages.
