@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Uses multi-semantic-release (Get-NextRelease.ps1) to compute the next version and release notes from the
-    conventional commits under FASTBuildMonitorVSIX since its last v* tag. Runs without any credentials.
+    conventional commits under FASTBuildMonitorVSIX since its last VisualStudio-v* tag. Runs without any credentials.
 
     Always writes release.json to the output directory. When there is a new version, stamps it into the VSIX
     manifest, builds the solution's Release configuration (Visual Studio 2022 and later) with MSBuild, and
@@ -68,7 +68,7 @@ try {
     $identityVersion = '<Identity\b[^>]*\bVersion="(?<version>[^"]+)"'
     $manifestVersion = [version][regex]::Match([IO.File]::ReadAllText((Resolve-Path $manifest)), $identityVersion).Groups['version'].Value
     if ([version]$version -le $manifestVersion) {
-        throw "Release version $version must be higher than the VSIX manifest version $manifestVersion. Tag the latest release as v$manifestVersion.0 (or higher) so the next release follows it."
+        throw "Release version $version must be higher than the VSIX manifest version $manifestVersion. Tag the latest release as VisualStudio-v$manifestVersion.0 (or higher) so the next release follows it."
     }
 
     # The package reads its version from source.extension.cs, which Visual Studio generates from the manifest.
