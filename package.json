@@ -15,7 +15,7 @@
     ]
   },
   "scripts": {
-    "release:dry-run": "multi-semantic-release --dry-run --no-ci"
+    "release:dry-run": "pwsh -NoProfile -File .ado/scripts/Show-NextReleases.ps1"
   },
   "engines": {
     "node": ">=24.10.0"

@@ -15,7 +15,7 @@ This repository uses [multi-semantic-release](https://github.com/anolilab/multi-
 
 Releases are built by the release candidate pipeline in [`.ado/build.yml`](../.ado/build.yml), which runs in Azure DevOps on pushes to `mojang/main` without any credentials. Its `VSCode` job runs [`.ado/scripts/New-VSCodeReleaseCandidate.ps1`](../.ado/scripts/New-VSCodeReleaseCandidate.ps1), which runs multi-semantic-release in dry-run mode for this directory to compute the next `VS-Code-v<version>` tag and release notes, then packages the VSIX for that version with `vsce package`. The pipeline always publishes a `release-vscode` artifact containing `release.json` (`{}` when there is nothing to release) and, when there is a release, the VSIX. A separate, approval-gated release pipeline creates the tag and GitHub release and publishes the VSIX to the Visual Studio Marketplace.
 
-To preview the next release of every project locally, run `npm ci` and then `npm run release:dry-run` from the repository root on an up-to-date `mojang/main` checkout with all tags fetched. It only reads from GitHub and does not create tags or releases.
+To preview the next release of every project locally, run `npm ci` and then `npm run release:dry-run` (requires PowerShell 7) from the repository root on a `mojang/main` checkout with all tags fetched. It needs no credentials or push access and does not create tags or releases.
 
 
 # Pull Request Guidelines
