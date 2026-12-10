@@ -15,13 +15,19 @@
 
 .PARAMETER Branch
     Branch being released. Defaults to the branch that triggered the pipeline.
+
+.PARAMETER ValidateBuild
+    Packages the VSIX at its current package.json version without computing a release or writing release.json.
+    Used by validate-agents.yml to check that the agent can build the extension.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [string] $OutputDirectory,
 
-    [string] $Branch = ($env:BUILD_SOURCEBRANCH -replace '^refs/heads/', '')
+    [string] $Branch = ($env:BUILD_SOURCEBRANCH -replace '^refs/heads/', ''),
+
+    [switch] $ValidateBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +36,20 @@ $PSNativeCommandUseErrorActionPreference = $true
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $OutputDirectory = (Resolve-Path $OutputDirectory).Path
 $releaseFile = Join-Path $OutputDirectory 'release.json'
+
+if ($ValidateBuild) {
+    Push-Location (Join-Path $PSScriptRoot '..' '..' 'FASTBuildMonitorVSCode')
+    try {
+        $package = Get-Content package.json -Raw | ConvertFrom-Json
+        $vsixPath = Join-Path $OutputDirectory "$($package.name)-$($package.version).vsix"
+        npx vsce package --out $vsixPath
+        Write-Host "Packaged validation build at $vsixPath"
+    }
+    finally {
+        Pop-Location
+    }
+    return
+}
 
 $release = & (Join-Path $PSScriptRoot 'Get-NextRelease.ps1') -ProjectDirectory 'FASTBuildMonitorVSCode' -Branch $Branch
 if (-not $release) {

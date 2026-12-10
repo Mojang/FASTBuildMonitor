@@ -16,13 +16,19 @@
 
 .PARAMETER Branch
     Branch being released. Defaults to the branch that triggered the pipeline.
+
+.PARAMETER ValidateBuild
+    Builds the VSIX and the standalone ZIP at the manifest's current version without computing a release or writing
+    release.json. Used by validate-agents.yml to check that the agent can build the solution.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [string] $OutputDirectory,
 
-    [string] $Branch = ($env:BUILD_SOURCEBRANCH -replace '^refs/heads/', '')
+    [string] $Branch = ($env:BUILD_SOURCEBRANCH -replace '^refs/heads/', ''),
+
+    [switch] $ValidateBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,28 +58,35 @@ New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $OutputDirectory = (Resolve-Path $OutputDirectory).Path
 $releaseFile = Join-Path $OutputDirectory 'release.json'
 
-$release = & (Join-Path $PSScriptRoot 'Get-NextRelease.ps1') -ProjectDirectory 'FASTBuildMonitorVSIX' -Branch $Branch
-if (-not $release) {
-    Write-Host 'No releasable Visual Studio extension changes since the last release.'
-    Write-Release @{}
-    return
+if ($ValidateBuild) {
+    $version = 'validation'
 }
-$version = $release.version
+else {
+    $release = & (Join-Path $PSScriptRoot 'Get-NextRelease.ps1') -ProjectDirectory 'FASTBuildMonitorVSIX' -Branch $Branch
+    if (-not $release) {
+        Write-Host 'No releasable Visual Studio extension changes since the last release.'
+        Write-Release @{}
+        return
+    }
+    $version = $release.version
+}
 
 Push-Location (Join-Path $PSScriptRoot '..' '..' 'FASTBuildMonitorVSIX')
 try {
-    # Visual Studio only updates an installed extension to a higher manifest version. The manifest was versioned
-    # by hand (1.3 shipped in v1.1.0), so refuse release versions that would not install as an update.
-    $manifest = 'FASTBuildMonitorVSIX/Manifests/source.extension.vsixmanifest'
-    $identityVersion = '<Identity\b[^>]*\bVersion="(?<version>[^"]+)"'
-    $manifestVersion = [version][regex]::Match([IO.File]::ReadAllText((Resolve-Path $manifest)), $identityVersion).Groups['version'].Value
-    if ([version]$version -le $manifestVersion) {
-        throw "Release version $version must be higher than the VSIX manifest version $manifestVersion. Tag the latest release as VisualStudio-v$manifestVersion.0 (or higher) so the next release follows it."
-    }
+    if (-not $ValidateBuild) {
+        # Visual Studio only updates an installed extension to a higher manifest version. The manifest was
+        # versioned by hand (1.3 shipped in v1.1.0), so refuse release versions that would not install as an update.
+        $manifest = 'FASTBuildMonitorVSIX/Manifests/source.extension.vsixmanifest'
+        $identityVersion = '<Identity\b[^>]*\bVersion="(?<version>[^"]+)"'
+        $manifestVersion = [version][regex]::Match([IO.File]::ReadAllText((Resolve-Path $manifest)), $identityVersion).Groups['version'].Value
+        if ([version]$version -le $manifestVersion) {
+            throw "Release version $version must be higher than the VSIX manifest version $manifestVersion. Tag the latest release as VisualStudio-v$manifestVersion.0 (or higher) so the next release follows it."
+        }
 
-    # The package reads its version from source.extension.cs, which Visual Studio generates from the manifest.
-    Set-Version (Resolve-Path $manifest) $identityVersion $version
-    Set-Version (Resolve-Path 'FASTBuildMonitorVSIX/Manifests/source.extension.cs') 'Version = "(?<version>[^"]+)"' $version
+        # The package reads its version from source.extension.cs, which Visual Studio generates from the manifest.
+        Set-Version (Resolve-Path $manifest) $identityVersion $version
+        Set-Version (Resolve-Path 'FASTBuildMonitorVSIX/Manifests/source.extension.cs') 'Version = "(?<version>[^"]+)"' $version
+    }
 
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' |
@@ -88,6 +101,11 @@ try {
 
     $standalonePath = Join-Path $OutputDirectory "FASTBuildMonitorStandalone-$version.zip"
     Compress-Archive -Path 'FASTBuildMonitorStandalone/bin/Release/*' -DestinationPath $standalonePath
+
+    if ($ValidateBuild) {
+        Write-Host "Built validation builds at $vsixPath and $standalonePath"
+        return
+    }
 
     $notes = @(
         $release.notes.TrimEnd()
