@@ -19,10 +19,6 @@
 
 .PARAMETER JdkVersions
     JDK feature versions the Gradle build needs. The last one runs Gradle; all are offered as toolchains.
-
-.PARAMETER ValidateBuild
-    Builds the plugin ZIP as version 0.0.0 without computing a release or writing release.json. Used by
-    validate-agents.yml to check that the agent can build the plugin.
 #>
 [CmdletBinding()]
 param(
@@ -31,9 +27,7 @@ param(
 
     [string] $Branch = ($env:BUILD_SOURCEBRANCH -replace '^refs/heads/', ''),
 
-    [int[]] $JdkVersions = @(17, 21),
-
-    [switch] $ValidateBuild
+    [int[]] $JdkVersions = @(17, 21)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -100,58 +94,51 @@ New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $OutputDirectory = (Resolve-Path $OutputDirectory).Path
 $releaseFile = Join-Path $OutputDirectory 'release.json'
 
-if ($ValidateBuild) {
-    $version = '0.0.0'
-}
-else {
-    $semanticRelease = & (Join-Path $PSScriptRoot 'Get-NextRelease.ps1') -ProjectDirectory 'FASTBuildMonitorJetBrains' -Branch $Branch
-    if (-not $semanticRelease) {
-        Write-Host 'No releasable JetBrains plugin changes since the last release.'
-        Write-Release @{}
-        return
-    }
+$semanticRelease = & (Join-Path $PSScriptRoot 'Get-NextRelease.ps1') -ProjectDirectory 'FASTBuildMonitorJetBrains' -Branch $Branch
+if (-not $semanticRelease) {
+    Write-Host 'No releasable JetBrains plugin changes since the last release.'
+    Write-Release @{}
+    return
 }
 
 Push-Location (Join-Path $PSScriptRoot '..' '..' 'FASTBuildMonitorJetBrains')
 try {
-    if (-not $ValidateBuild) {
-        $latestVersion = git tag --list "$tagPrefix*" |
-            Where-Object { $_ -match "^$([regex]::Escape($tagPrefix))\d+\.\d+\.(0|[1-9]\d*)$" } |
-            ForEach-Object { [version]$_.Substring($tagPrefix.Length) } |
-            Sort-Object |
-            Select-Object -Last 1
+    $latestVersion = git tag --list "$tagPrefix*" |
+        Where-Object { $_ -match "^$([regex]::Escape($tagPrefix))\d+\.\d+\.(0|[1-9]\d*)$" } |
+        ForEach-Object { [version]$_.Substring($tagPrefix.Length) } |
+        Sort-Object |
+        Select-Object -Last 1
 
-        $now = [DateTime]::UtcNow
-        $month = "$($now.Year).$($now.Month)"
-        $nextPatch = 0
-        if ($latestVersion -and "$($latestVersion.Major).$($latestVersion.Minor)" -eq $month) {
-            $nextPatch = $latestVersion.Build + 1
-        }
-        $version = "$month.$nextPatch"
-        $tag = "$tagPrefix$version"
-        if ($latestVersion -and [version]$version -le $latestVersion) {
-            throw "Version $version is not newer than the latest release $tagPrefix$latestVersion."
-        }
-
-        # The notes refer to the semantic version multi-semantic-release computed (in the heading and the tag in its
-        # compare link); use the date-based one instead.
-        $semanticVersion = [regex]::Escape($semanticRelease.version)
-        $changes = $semanticRelease.notes -replace "(?<!\d\.?)$semanticVersion(?!\.?\d)", $version
-        $notes = @(
-            $changes.TrimEnd()
-            ''
-            '## Manual installation'
-            ''
-            'Requires a JetBrains IDE version 2024.2 (build 242) or newer.'
-            ''
-            "1. Download **FASTBuildMonitorJetBrains-$version.zip** from the **Assets** section below. Do not extract the ZIP."
-            '2. In your IDE, open **Settings | Plugins** (**Preferences | Plugins** on older macOS IDE versions).'
-            '3. Click the gear icon and choose **Install Plugin from Disk...**.'
-            '4. Select the downloaded ZIP, confirm installation, and restart the IDE if prompted.'
-            '5. Open **View | Tool Windows | FASTBuild Monitor**.'
-            '6. Run FASTBuild with monitoring enabled: **FBuild.exe -monitor ...**.'
-        ) -join "`n"
+    $now = [DateTime]::UtcNow
+    $month = "$($now.Year).$($now.Month)"
+    $nextPatch = 0
+    if ($latestVersion -and "$($latestVersion.Major).$($latestVersion.Minor)" -eq $month) {
+        $nextPatch = $latestVersion.Build + 1
     }
+    $version = "$month.$nextPatch"
+    $tag = "$tagPrefix$version"
+    if ($latestVersion -and [version]$version -le $latestVersion) {
+        throw "Version $version is not newer than the latest release $tagPrefix$latestVersion."
+    }
+
+    # The notes refer to the semantic version multi-semantic-release computed (in the heading and the tag in its
+    # compare link); use the date-based one instead.
+    $semanticVersion = [regex]::Escape($semanticRelease.version)
+    $changes = $semanticRelease.notes -replace "(?<!\d\.?)$semanticVersion(?!\.?\d)", $version
+    $notes = @(
+        $changes.TrimEnd()
+        ''
+        '## Manual installation'
+        ''
+        'Requires a JetBrains IDE version 2024.2 (build 242) or newer.'
+        ''
+        "1. Download **FASTBuildMonitorJetBrains-$version.zip** from the **Assets** section below. Do not extract the ZIP."
+        '2. In your IDE, open **Settings | Plugins** (**Preferences | Plugins** on older macOS IDE versions).'
+        '3. Click the gear icon and choose **Install Plugin from Disk...**.'
+        '4. Select the downloaded ZIP, confirm installation, and restart the IDE if prompted.'
+        '5. Open **View | Tool Windows | FASTBuild Monitor**.'
+        '6. Run FASTBuild with monitoring enabled: **FBuild.exe -monitor ...**.'
+    ) -join "`n"
 
     $jdks = @($JdkVersions | ForEach-Object { Get-Jdk $_ })
     $env:JAVA_HOME = $jdks[-1]
@@ -175,11 +162,6 @@ try {
         throw "Plugin archive not found: $archive"
     }
     Copy-Item $archive $OutputDirectory
-
-    if ($ValidateBuild) {
-        Write-Host "Built validation plugin at $(Join-Path $OutputDirectory (Split-Path $archive -Leaf))"
-        return
-    }
 
     Write-Release @{
         version = $version
