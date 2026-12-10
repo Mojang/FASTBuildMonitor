@@ -30,7 +30,7 @@ Run `.\gradlew.bat runIde` to launch a development sandbox (CLion).
 
 ## Releases
 
-Releases are built by the credential-free release candidate pipeline in [`.ado/build.yml`](../.ado/build.yml), which runs in Azure DevOps on pushes to `mojang/main`. Its `JetBrains` job runs [`.ado/scripts/New-JetBrainsReleaseCandidate.ps1`](../.ado/scripts/New-JetBrainsReleaseCandidate.ps1), which runs [multi-semantic-release](https://github.com/anolilab/multi-semantic-release) in dry-run mode for this directory (configured by [`release.config.cjs`](../release.config.cjs) and [`.multi-releaserc.cjs`](../.multi-releaserc.cjs)). A release happens only when a [conventional commit](https://www.conventionalcommits.org/) that changes `FASTBuildMonitorJetBrains` since the latest `JetBrains-v*` tag is releasable (`feat`, `fix`, `perf` or a breaking change); commits such as `chore`, `docs` or `ci` alone do not trigger a release. Tags of the other projects do not affect versioning.
+Releases are built by the credential-free release candidate pipeline in [`.ado/build.yml`](../.ado/build.yml), which runs in Azure DevOps on pushes to `main`. Its `JetBrains` job runs [`.ado/scripts/New-JetBrainsReleaseCandidate.ps1`](../.ado/scripts/New-JetBrainsReleaseCandidate.ps1), which runs [multi-semantic-release](https://github.com/anolilab/multi-semantic-release) in dry-run mode for this directory (configured by [`release.config.cjs`](../release.config.cjs) and [`.multi-releaserc.cjs`](../.multi-releaserc.cjs)). A release happens only when a [conventional commit](https://www.conventionalcommits.org/) that changes `FASTBuildMonitorJetBrains` since the latest `JetBrains-v*` tag is releasable (`feat`, `fix`, `perf` or a breaking change); commits such as `chore`, `docs` or `ci` alone do not trigger a release. Tags of the other projects do not affect versioning.
 
 multi-semantic-release decides whether to release, but the script replaces its semantic version with a date-based one. Versions use `YYYY.M.patch` with the current UTC year and month without a leading zero (for example, `2027.1.0`). The patch increments from the latest JetBrains tag when it belongs to the same month; otherwise it starts at `0`. No existing release also starts at patch `0`.
 
@@ -42,4 +42,4 @@ The pipeline always publishes a `release-jetbrains` artifact containing `release
 
 Release titles say **FASTBuild Monitor for JetBrains IDEs** to distinguish them from VS Code releases.
 
-To preview the next release locally, run `npm ci` from the repository root and then `pwsh .ado/scripts/New-JetBrainsReleaseCandidate.ps1 -OutputDirectory <directory> -Branch mojang/main` from a clone of `mojang/main` with all tags fetched.
+To preview the next release locally, run `npm ci` from the repository root and then `pwsh .ado/scripts/New-JetBrainsReleaseCandidate.ps1 -OutputDirectory <directory> -Branch main` from a clone of `main` with all tags fetched.

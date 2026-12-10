@@ -1,5 +1,5 @@
 # Builds release candidates for the VS Code extension, the JetBrains plugin and the Visual Studio extension (with
-# the standalone app) on mojang/main. multi-semantic-release computes each project's next version and release
+# the standalone app) on main. multi-semantic-release computes each project's next version and release
 # notes from the conventional commits that touch its directory (see release.config.cjs and .multi-releaserc.cjs).
 # Runs without any credentials. Publishing is done by a separate, approval-gated release pipeline that downloads
 # the release-vscode, release-jetbrains and release-visualstudio artifacts. Each always contains release.json,
@@ -9,7 +9,7 @@ trigger:
   batch: true
   branches:
     include:
-      - mojang/main
+      - main
 
 pr: none
 
