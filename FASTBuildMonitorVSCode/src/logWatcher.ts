@@ -14,6 +14,7 @@ export class LogWatcher extends EventEmitter {
     private readonly logPath: string;
     private fileStreamPosition = 0;
     private currentFileTime = 0;
+    private filePrefix = Buffer.alloc(0);
     private messageBuffer = '';
     private timer: ReturnType<typeof setInterval> | undefined;
     private isRestoringHistory = false;
@@ -52,7 +53,7 @@ export class LogWatcher extends EventEmitter {
             this.emit('historyRestorationStarted');
         }
 
-        this.fileStreamPosition = 0;
+        this.resetReader();
         this.timer = setInterval(() => this.readLogs(), pollIntervalMs);
         // Do an immediate first read
         this.readLogs();
@@ -65,25 +66,28 @@ export class LogWatcher extends EventEmitter {
         }
     }
 
+    private resetReader(): void {
+        this.fileStreamPosition = 0;
+        this.filePrefix = Buffer.alloc(0);
+        this.messageBuffer = '';
+    }
+
     private readLogs(): void {
         try {
             if (!fs.existsSync(this.logPath)) {
-                this.fileStreamPosition = 0;
+                this.resetReader();
                 return;
             }
 
             const stat = fs.statSync(this.logPath);
             const fileTime = stat.mtimeMs;
 
-            if (fileTime !== this.currentFileTime && stat.size < this.fileStreamPosition) {
-                // Log file was reset
-                this.fileStreamPosition = 0;
+            if (stat.size < this.fileStreamPosition) {
+                this.resetReader();
                 this.emit('logReset');
-                this.currentFileTime = fileTime;
             }
 
-            const bytesToRead = stat.size - this.fileStreamPosition;
-            if (bytesToRead <= 0) {
+            if (stat.size === 0 || (stat.size === this.fileStreamPosition && fileTime === this.currentFileTime)) {
                 if (this.isRestoringHistory) {
                     this.isRestoringHistory = false;
                     this.emit('historyRestorationEnded');
@@ -93,11 +97,22 @@ export class LogWatcher extends EventEmitter {
 
             const fd = fs.openSync(this.logPath, 'r');
             try {
+                // A new build can overwrite the log and grow past our cursor between polls.
+                // Its START_BUILD timestamp at the beginning distinguishes it from an append.
+                const prefix = Buffer.alloc(Math.min(64, stat.size));
+                if (fs.readSync(fd, prefix, 0, prefix.length, 0) !== prefix.length) return;
+                if (!prefix.subarray(0, this.filePrefix.length).equals(this.filePrefix)) {
+                    this.resetReader();
+                    this.emit('logReset');
+                }
+                this.filePrefix = prefix;
+                this.currentFileTime = fileTime;
+                const bytesToRead = stat.size - this.fileStreamPosition;
                 const buffer = Buffer.alloc(bytesToRead);
-                fs.readSync(fd, buffer, 0, bytesToRead, this.fileStreamPosition);
-                this.fileStreamPosition += bytesToRead;
+                const bytesRead = fs.readSync(fd, buffer, 0, bytesToRead, this.fileStreamPosition);
+                this.fileStreamPosition += bytesRead;
 
-                const text = buffer.toString('utf-8');
+                const text = buffer.toString('utf-8', 0, bytesRead);
                 for (const ch of text) {
                     if (ch === '\n') {
                         this.flushMessage();
