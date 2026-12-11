@@ -6,6 +6,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LogWatcher } from '../../src/logWatcher';
+import { BuildMonitorService } from '../../src/buildMonitorService';
+import { Logger } from '../../src/utilities/logger';
 
 const file = vi.hoisted(() => ({
     text: '', exists: true, directoryExists: true, mtime: 1, locked: false,
@@ -108,6 +110,25 @@ describe('log file polling', () => {
         expect(reset).toHaveBeenCalledOnce();
         expect(received.mock.calls).toEqual([['long first line'], ['new']]);
         watcher.stop();
+    });
+
+    it.each(['same size', 'larger'])('starts the clock at zero after a %s log rewrite between polls', size => {
+        const start = Date.UTC(2026, 0, 1);
+        const filetime = (ms: number) => BigInt(ms) * 10000n + 116444736000000000n;
+        const header = (ms: number) => `${filetime(ms)} START_BUILD 1 42\n`;
+        file.text = header(start) + `${filetime(start + 1000)} STOP_BUILD\npartial`;
+        const service = new BuildMonitorService(Logger.getInstance(), logPath);
+        service.start(500);
+        vi.setSystemTime(start + 60000);
+        const nextStart = Date.now() + 500;
+        file.text = (header(nextStart) + `${filetime(nextStart)} START_JOB local a\n`)
+            .padEnd(file.text.length, '\n');
+        if (size === 'larger') file.text += `${filetime(nextStart)} START_JOB local b\n`;
+        file.mtime++;
+        vi.advanceTimersByTime(500);
+        expect(Date.now() - service.getCurrentSession()!.startTime).toBe(0);
+        expect(service.getCurrentSession()?.jobs[0].eventName).toBe('a');
+        service.stop();
     });
 
     it('retries locked files and resumes when a deleted file is recreated', () => {
