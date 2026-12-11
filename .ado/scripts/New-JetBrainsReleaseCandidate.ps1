@@ -103,9 +103,14 @@ if (-not $semanticRelease) {
 
 Push-Location (Join-Path $PSScriptRoot '..' '..' 'FASTBuildMonitorJetBrains')
 try {
+    # Build metadata marks a version that was never released but whose tag can't be reused, such as
+    # JetBrains-v2026.12.0+skipped, so the next release moves past it.
     $latestVersion = git tag --list "$tagPrefix*" |
-        Where-Object { $_ -match "^$([regex]::Escape($tagPrefix))\d+\.\d+\.(0|[1-9]\d*)$" } |
-        ForEach-Object { [version]$_.Substring($tagPrefix.Length) } |
+        ForEach-Object {
+            if ($_ -match "^$([regex]::Escape($tagPrefix))(\d+\.\d+\.(0|[1-9]\d*))(\+[0-9A-Za-z.-]+)?$") {
+                [version]$Matches[1]
+            }
+        } |
         Sort-Object |
         Select-Object -Last 1
 
