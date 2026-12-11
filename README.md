@@ -31,4 +31,4 @@ Supports IntelliJ Platform-based IDEs 2024.2 or newer. Download the plugin ZIP f
 
 This repo uses semantic-release to cut releases automatically when provided [conventional commit](https://www.conventionalcommits.org/) messages.
 
-GitHub permanently reserves the tag of a deleted immutable release. To skip a reserved version, push a marker tag with build metadata, such as `VisualStudio-v1.3.1+skipped`, on the commit of the last real release. The next release then counts from that version and still includes every change since that release.
+To skip a version whose tag can't be used, push a marker tag with build metadata, such as `VisualStudio-v1.3.1+skipped`, on the commit of the last real release. The next release then counts from that version and still includes every change since that release.
